@@ -1,3 +1,5 @@
+import os
+import socket
 import urllib
 import discord
 from discord.ext import commands, tasks
@@ -45,6 +47,17 @@ server_id = config.SERVER_ID
 token = config.TOKEN
 
 
+# systemd restarts the worker if Discord or the event loop stays unresponsive.
+@tasks.loop(seconds=30)
+async def notify_watchdog():
+    if bot.is_ready() and bot.latency < 90:
+        address = os.environ['NOTIFY_SOCKET']
+        if address.startswith('@'):
+            address = '\0' + address[1:]
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+            sock.sendto(b'WATCHDOG=1', address)
+
+
 @bot.event
 async def on_ready():
     global announcement_channel, control_channel, logs_channel, server
@@ -64,6 +77,8 @@ async def on_ready():
     # run_reminder(reminder_plus_one, send_reminder_plus_one)
     run_reminder(reminder_day_before, send_reminder_day_before)
 
+    if os.getenv('NOTIFY_SOCKET') and not notify_watchdog.is_running():
+        notify_watchdog.start()
     print(f'We have logged in as {bot.user}')
 
 
@@ -634,7 +649,8 @@ async def send_reminder_plus_one():
 
 
 @tasks.loop(count=1)
-async def send_reminder_day_before():
+async def send_reminder_day_before(scheduled_datetime):
+    await discord.utils.sleep_until(scheduled_datetime)
     day_before_doc = reminders_ref.document('day_before')
     day_before_doc.update({'should_reply': False})
     await remind_day_before()
@@ -993,11 +1009,15 @@ def run_reminder(reminder, do_reminder):
 
     scheduled_datetime = datetime.fromtimestamp(reminder['scheduled_datetime'].timestamp(), timezone.utc)
 
-    # only start reminder if it's within 24h of the scheduled datetime
-    if (scheduled_datetime - datetime.now(timezone.utc)).days == 0:
-        do_reminder.change_interval(time=scheduled_datetime.time())
-        do_reminder.start()
-        print(f'Reminder set for {scheduled_datetime}')
+    if scheduled_datetime <= datetime.now(timezone.utc):
+        do_reminder.cancel()
+        return
+
+    if do_reminder.is_running():
+        do_reminder.restart(scheduled_datetime)
+    else:
+        do_reminder.start(scheduled_datetime)
+    print(f'Reminder set for {scheduled_datetime}')
 
 
 # Returns the inputted date in the format of YYYYmmd
@@ -1012,4 +1032,5 @@ def get_formatted_date(date):
     return date
 
 
-bot.run(token)
+if __name__ == "__main__":
+    bot.run(token)

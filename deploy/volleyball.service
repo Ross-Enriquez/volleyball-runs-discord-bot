@@ -1,0 +1,21 @@
+[Unit]
+Description=Volleyball Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/volleyball
+ExecStart=/home/ubuntu/volleyball/.venv/bin/python deploy/launch.py
+WatchdogSec=300
+WatchdogSignal=SIGTERM
+TimeoutAbortSec=15
+LimitCORE=0
+Restart=always
+RestartSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

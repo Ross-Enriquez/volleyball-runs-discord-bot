@@ -1,0 +1,18 @@
+[Unit]
+Description=Volleyball VM and Discord health metrics
+After=network-online.target volleyball.service
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/volleyball
+ExecStart=/home/ubuntu/volleyball/.monitor/bin/python deploy/monitor.py
+Restart=always
+RestartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+InaccessiblePaths=/home/ubuntu/volleyball/.env
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

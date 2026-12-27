@@ -1,0 +1,7 @@
+discord.py==2.6.4
+firebase-admin==7.1.0
+openmeteo-requests==1.4.0
+openmeteo-sdk==1.20.0
+pandas==2.2.3
+requests-cache==1.2.1
+retry-requests==2.0.0
