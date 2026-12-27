@@ -1,0 +1,12 @@
+[Unit]
+Description=Deploy the latest volleyball main revision
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -u /usr/local/sbin/volleyball-deploy.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+TimeoutStartSec=30min

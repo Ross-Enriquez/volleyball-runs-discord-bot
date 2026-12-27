@@ -1,0 +1,10 @@
+[Unit]
+Description=Check GitHub main for volleyball changes every two minutes
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=2min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

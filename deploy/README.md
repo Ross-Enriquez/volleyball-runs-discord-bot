@@ -104,3 +104,43 @@ sudo install -m644 deploy/volleyball-monitor.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now volleyball-monitor
 ```
+
+## Automatic bot deployments from GitHub
+
+The Toronto VM checks the public GitHub repository's `main` branch over
+HTTPS two minutes after each completed check. No Actions runner, repository
+token, webhook or new inbound port is needed. If multiple pushes arrive
+between polls, only the latest revision is deployed. Anyone who can change
+main can run code with the bot's credentials. Review changes accordingly.
+
+The root-owned deployment service runs Git, pip and application checks as
+ubuntu. It stages the new checkout in the inactive slot under
+`/opt/volleyball-deploy`, links the existing private .env, and reuses the
+original virtual environment when deploy/requirements.txt matches the
+original. To change production dependencies edit deploy/requirements.txt.
+A changed list gets an isolated virtual environment and must have wheels
+available for Python 3.12 on Linux x86_64.
+
+The checkout must pass pip check and the Firestore startup check before
+switching. A switch briefly restarts the bot. Keep the watchdog in main.py
+and the check command in deploy/launch.py. If the new process fails the
+startup watchdog check, the service switches back and skips that revision
+until a new commit or manual retry. Preparation failures leave the current
+release running and retry on later polls. Rollback does not undo database
+writes or Discord messages. Monitoring and systemd configuration remain
+host-managed. Changes to those files require manual installation.
+
+Run these on the VM to check deployments:
+
+```bash
+systemctl list-timers volleyball-deploy.timer
+sudo journalctl -u volleyball-deploy.service -n 30 --no-pager
+git -C /opt/volleyball-deploy/current rev-parse HEAD
+```
+
+Pause automatic updates with `sudo systemctl disable --now volleyball-deploy.timer`.
+An already running deployment will finish. Resume with
+`sudo systemctl enable --now volleyball-deploy.timer`. To manually retry
+a rejected revision after resolving the problem, rename the marker with
+`sudo mv /opt/volleyball-deploy/failed /opt/volleyball-deploy/failed.previous`
+and run `sudo systemctl start volleyball-deploy.service`.
